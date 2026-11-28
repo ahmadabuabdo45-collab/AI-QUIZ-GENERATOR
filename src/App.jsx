@@ -34,7 +34,8 @@ function App() {
         formData.append("pdf", pdf);
       }
 
-      const response = await fetch("http://localhost:3001/api/generate-quiz", {
+      const response = await fetch("/api/generate-quiz", {
+  method: "POST",
         method: "POST",
         body: formData,
       });
