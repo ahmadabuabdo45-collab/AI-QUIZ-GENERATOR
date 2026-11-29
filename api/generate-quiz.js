@@ -11,7 +11,9 @@ function extractJson(raw) {
   return JSON.parse(s !== -1 && e !== -1 ? txt.slice(s, e + 1) : txt);
 }
 
+export const maxDuration = 60;
 export default async function handler(req, res) {
+  
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -49,6 +51,7 @@ export default async function handler(req, res) {
     });
 
     const data = extractJson(response?.text);
+    console.log("الرد اللي رجع من جوجل:", response.text);
     if (!Array.isArray(data?.questions) || data.questions.length === 0) {
       return res.status(502).json({ error: "Model returned empty questions" });
     }
