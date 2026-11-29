@@ -10,14 +10,15 @@ new Promise((_, reject) =>
 ),
 ]);
 
-function extractJsonObject(text) {
-const raw = String(text || "").trim();
-const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-const candidate = fenced ? fenced[1].trim() : raw;
-const start = candidate.indexOf("{");
-const end = candidate.lastIndexOf("}");
-const slice = start !== -1 && end !== -1 ? candidate.slice(start, end + 1) : candidate;
-return JSON.parse(slice);
+function parseQuizJson(rawText) {
+const cleaned = String(rawText || "")
+.replace(/^```(?:json)?s*/i, "")
+.replace(/s*```$/i, "")
+.trim();
+const start = cleaned.indexOf("{");
+const end = cleaned.lastIndexOf("}");
+const jsonPart = start !== -1 && end !== -1 ? cleaned.slice(start, end + 1) : cleaned;
+return JSON.parse(jsonPart);
 }
 
 export default async function handler(req, res) {
@@ -34,20 +35,27 @@ try {
 const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
 const topic = String(body.topic || "").trim() || "General";
 const content = String(body.content || "").trim().slice(0, 4000);
-const questionCount = Number(body.questionCount) || 5;
+const questionCount = Math.min(Math.max(Number(body.questionCount) || 5, 1), 15);
 const difficulty = String(body.difficulty || "متوسط").trim();
 
 const model = "gemini-3.5-flash-lite";
-const sourceBlock = content
-  ? `SOURCE TEXT:\n${content}`
-  : `TOPIC:\n${topic}`;
+const contextBlock = content
+  ? "SOURCE TEXT:
+" + content
+  : "TOPIC:
+" + topic;
 
-const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic for topic: ${topic}.
-
-${sourceBlock}
-
-Return valid JSON only in this exact format:
-{"questions":[{"question":"...","options"🙁"...","...","...","..."],"answer":0,"explanation":"..."}]}`;
+const prompt = [
+  "Create " + questionCount + " multiple-choice questions (" + difficulty + ") in Arabic about: " + topic,
+  "",
+  contextBlock,
+  "",
+  "STRICT RULES:",
+  "- Use ONLY facts explicitly present in SOURCE TEXT when SOURCE TEXT is provided. Do not add external information.",
+  "- Return valid JSON only in this exact structure:",
+  '{"questions":[{"question":"...","options"🙁"...","...","...","..."],"answer":0,"explanation":"..."}]}',
+].join("
+");
 
 const ai = new GoogleGenAI({ apiKey });
 let lastError = new Error("Failed to generate quiz");
@@ -66,9 +74,9 @@ for (let attempt = 1; attempt <= 2; attempt++) {
       8500
     );
 
-    const parsed = extractJsonObject(response?.text);
+    const parsed = parseQuizJson(response?.text);
     if (!Array.isArray(parsed?.questions) || parsed.questions.length === 0) {
-      throw new Error("Empty questions array returned by model.");
+      throw new Error("No questions returned by model.");
     }
 
     return res.status(200).json(parsed);
