@@ -1,335 +1,173 @@
-import { useState } from "react";
-import "./App.css";
+﻿import { useState } from "react";
 
-function App() {
-  const [material, setMaterial] = useState("");
-  const [topic, setTopic] = useState("");
-  const [count, setCount] = useState("5");
-  const [difficulty, setDifficulty] = useState("متوسط");
-  const [pdf, setPdf] = useState(null);
-  const [questions, setQuestions] = useState([]);
-  const [answers, setAnswers] = useState({});
-  const [finished, setFinished] = useState(false);
-  const [started, setStarted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+export default function App() {
+const [topic, setTopic] = useState("الفضاء");
+const [content, setContent] = useState(
+"المجموعة الشمسية تتكون من الشمس وثمانية كواكب تدور حولها، أقربها عطارد وأبعدها نبتون. الأرض هي الكوكب الثالث وتدور حولها القمر، بينما يتميز المشتري بكونه أكبر الكواكب وزحل بحلقاته الجليدية الواضحة. المجرة التي ننتمي إليها تُسمى درب التبانة وتحتوي على مليارات النجوم."
+);
+const [questionCount, setQuestionCount] = useState(5);
+const [difficulty, setDifficulty] = useState("سهل");
+const [loading, setLoading] = useState(false);
+const [error, setError] = useState("");
+const [quiz, setQuiz] = useState(null);
+const [answers, setAnswers] = useState({});
 
-  async function generateQuiz() {
-    if (!topic.trim() && !material.trim() && !pdf) {
-      setError("اكتب موضوع الاختبار أو أضف المادة أو ارفع ملف PDF.");
-      return;
-    }
+async function handleGenerate(e) {
+if (e && e.preventDefault) e.preventDefault();
+setError("");
+setLoading(true);
+setQuiz(null);
+setAnswers({});
 
-    setError("");
-    setLoading(true);
+const controller = new AbortController();
+const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-    try {
-      const formData = new FormData();
-      formData.append("topic", topic);
-      formData.append("material", material);
-      formData.append("count", count);
-      formData.append("difficulty", difficulty);
+try {
+  const res = await fetch("/api/generate-quiz", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: controller.signal,
+    body: JSON.stringify({
+      topic: String(topic || "").trim(),
+      content: String(content || "").trim(),
+      questionCount: Number(questionCount) || 5,
+      difficulty: String(difficulty || "سهل"),
+    }),
+  });
 
-      if (pdf) {
-        formData.append("pdf", pdf);
-      }
-
-      const response = await fetch("/api/generate-quiz", {
-  method: "POST",
-        method: "POST",
-        body: formData,
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "تعذر إنشاء الاختبار.");
-      }
-
-      if (!Array.isArray(data.questions) || data.questions.length === 0) {
-        throw new Error("لم يتم إنشاء أسئلة. حاول مرة أخرى.");
-      }
-
-      setQuestions(data.questions);
-      setAnswers({});
-      setFinished(false);
-      setStarted(true);
-    } catch (err) {
-      setError(err.message || "تعذر الاتصال بالسيرفر. تأكد أنه يعمل.");
-    } finally {
-      setLoading(false);
-    }
+  const rawText = await res.text();
+  let data = {};
+  try {
+    data = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    throw new Error("تعذر قراءة رد السيرفر، جرّب مرة أخرى.");
   }
 
-  function chooseAnswer(questionIndex, optionIndex) {
-    if (finished) return;
-
-    setAnswers((previous) => ({
-      ...previous,
-      [questionIndex]: optionIndex,
-    }));
+  if (!res.ok) {
+    const msg =
+      typeof data?.error === "string"
+        ? data.error
+        : "تعذر إنشاء الاختبار حالياً، جرّب مرة أخرى.";
+    throw new Error(msg);
   }
 
-  function calculateScore() {
-    return questions.reduce(
-      (total, question, index) =>
-        total + (answers[index] === question.answer ? 1 : 0),
-      0
-    );
+  if (!Array.isArray(data?.questions) || data.questions.length === 0) {
+    throw new Error("لم يتم استلام أسئلة صالحة، جرّب مرة أخرى.");
   }
 
-  function resetQuiz() {
-    setStarted(false);
-    setFinished(false);
-    setQuestions([]);
-    setAnswers({});
-    setError("");
+  setQuiz(data.questions);
+} catch (err) {
+  if (err?.name === "AbortError") {
+    setError("انتهت مهلة الانتظار، اضغط إنشاء الاختبار مرة أخرى.");
+  } else {
+    setError(String(err?.message || "حدث خطأ غير متوقع."));
   }
-
-  const score = calculateScore();
-  const percentage = questions.length
-    ? Math.round((score / questions.length) * 100)
-    : 0;
-
-  return (
-    <div className="app" dir="rtl">
-      <header className="navbar">
-        <div className="brand">
-          <div className="brand-icon">✦</div>
-          <div>
-            <h2>Quiz<span>AI</span></h2>
-            <small>التعلم بطريقة أذكى</small>
-          </div>
-        </div>
-        <div className="nav-status">
-          <span className="status-dot"></span>
-          منصة تعليمية ذكية
-        </div>
-      </header>
-
-      <main>
-        <section className="hero">
-          <div className="hero-badge">✦ مدعوم بتقنيات الذكاء الاصطناعي</div>
-          <h1>
-            حوّل دراستك إلى
-            <br />
-            <span>اختبار ذكي</span>
-          </h1>
-          <p>
-            أنشئ اختبارات تعليمية تفاعلية، اختبر معلوماتك،
-            واكتشف مستواك بطريقة سهلة وسريعة.
-          </p>
-          <div className="hero-stats">
-            <div><strong>AI</strong><small>تقنيات ذكية</small></div>
-            <div><strong>MCQ</strong><small>اختيار من متعدد</small></div>
-            <div><strong>100%</strong><small>تقييم فوري</small></div>
-          </div>
-        </section>
-
-        {!started ? (
-          <section className="generator">
-            <div className="section-heading">
-              <div className="heading-icon">✧</div>
-              <div>
-                <h2>إنشاء اختبار جديد</h2>
-                <p>أدخل تفاصيل الاختبار للبدء</p>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>موضوع الاختبار</label>
-              <input
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                placeholder="مثال: أساسيات الذكاء الاصطناعي"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>المادة الدراسية أو المحتوى</label>
-              <textarea
-                value={material}
-                onChange={(e) => setMaterial(e.target.value)}
-                placeholder="الصق هنا النص أو ملخص الدرس..."
-                rows="5"
-              />
-            </div>
-
-            <div className="form-group">
-              <label>رفع ملف PDF</label>
-              <input
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={(e) => setPdf(e.target.files?.[0] || null)}
-              />
-              {pdf && (
-                <small className="field-hint">
-                  الملف المختار: {pdf.name}
-                </small>
-              )}
-            </div>
-
-            <div className="settings-grid">
-              <div className="form-group">
-                <label>عدد الأسئلة</label>
-                <select value={count} onChange={(e) => setCount(e.target.value)}>
-                  <option value="5">5 أسئلة</option>
-                  <option value="10">10 أسئلة</option>
-                  <option value="15">15 سؤالاً</option>
-                  <option value="20">20 سؤالاً</option>
-                </select>
-              </div>
-              <div className="form-group">
-                <label>مستوى الصعوبة</label>
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value)}
-                >
-                  <option>سهل</option>
-                  <option>متوسط</option>
-                  <option>صعب</option>
-                </select>
-              </div>
-            </div>
-
-            {error && <div className="error-message">{error}</div>}
-
-            <button
-              className="generate-btn"
-              onClick={generateQuiz}
-              disabled={loading}
-            >
-              <span>✦</span>
-              {loading ? "جاري إنشاء الأسئلة..." : "إنشاء الاختبار"}
-              <span className="btn-arrow">←</span>
-            </button>
-
-            <p className="privacy-note">
-              ✧ يتم إنشاء الأسئلة باستخدام الذكاء الاصطناعي
-            </p>
-          </section>
-        ) : (
-          <section className="quiz-panel">
-            {!finished ? (
-              <>
-                <div className="quiz-top">
-                  <div>
-                    <span className="eyebrow">اختبار تفاعلي</span>
-                    <h2>{topic || "اختبار المادة المرفقة"}</h2>
-                  </div>
-                  <button className="back-btn" onClick={resetQuiz}>رجوع</button>
-                </div>
-
-                <div className="progress-info">
-                  <span>تقدمك في الاختبار</span>
-                  <strong>{Object.keys(answers).length} / {questions.length}</strong>
-                </div>
-
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{
-                      width:
-                        (Object.keys(answers).length / questions.length) * 100 +
-                        "%",
-                    }}
-                  ></div>
-                </div>
-
-                {questions.map((question, index) => (
-                  <div className="question-card" key={index}>
-                    <span className="question-number">السؤال {index + 1}</span>
-                    <h3>{question.question}</h3>
-                    <div className="options">
-                      {question.options.map((option, optionIndex) => (
-                        <button
-                          key={optionIndex}
-                          className={`option ${
-                            answers[index] === optionIndex ? "selected" : ""
-                          }`}
-                          onClick={() => chooseAnswer(index, optionIndex)}
-                        >
-                          <span className="option-letter">
-                            {["أ", "ب", "ج", "د"][optionIndex]}
-                          </span>
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-
-                <button
-                  className="generate-btn"
-                  disabled={Object.keys(answers).length !== questions.length}
-                  onClick={() => setFinished(true)}
-                >
-                  تسليم الاختبار وعرض النتيجة
-                  <span className="btn-arrow">←</span>
-                </button>
-
-                <p className="privacy-note">
-                  أجب عن جميع الأسئلة قبل تسليم الاختبار.
-                </p>
-              </>
-            ) : (
-              <div className="result">
-                <div className="result-icon">🏆</div>
-                <span className="eyebrow">اكتمل الاختبار</span>
-                <h2>نتيجتك النهائية</h2>
-
-                <div className="score-circle">
-                  <strong>{percentage}%</strong>
-                  <span>{score} من {questions.length}</span>
-                </div>
-
-                <h3>
-                  {percentage >= 80
-                    ? "ممتاز! أداء رائع 👏"
-                    : percentage >= 50
-                    ? "جيد! استمر في التعلم 💪"
-                    : "لا تستسلم، حاول مرة أخرى 🌱"}
-                </h3>
-
-                <div className="result-details">
-                  <div><strong>{score}</strong><span>إجابات صحيحة</span></div>
-                  <div>
-                    <strong>{questions.length - score}</strong>
-                    <span>إجابات خاطئة</span>
-                  </div>
-                </div>
-
-                <h3 className="review-title">مراجعة الإجابات</h3>
-
-                {questions.map((question, index) => (
-                  <div className="review-card" key={index}>
-                    <strong>{index + 1}. {question.question}</strong>
-                    <p className={answers[index] === question.answer ? "correct" : "wrong"}>
-                      إجابتك: {question.options[answers[index]]}
-                    </p>
-                    <p className="correct">
-                      الإجابة الصحيحة: {question.options[question.answer]}
-                    </p>
-                    <small>{question.explanation}</small>
-                  </div>
-                ))}
-
-                <button className="generate-btn" onClick={resetQuiz}>
-                  إنشاء اختبار جديد
-                </button>
-              </div>
-            )}
-          </section>
-        )}
-      </main>
-
-      <footer>
-        <div className="footer-brand">QuizAI ✦</div>
-        <p>مشروع تعليمي تطبيقي باستخدام أدوات الذكاء الاصطناعي</p>
-        <small>©️ 2026 QuizAI — جميع الحقوق محفوظة</small>
-      </footer>
-    </div>
-  );
+} finally {
+  clearTimeout(timeoutId);
+  setLoading(false);
+}
 }
 
-export default App;
+return (
+<div dir="rtl" className="min-h-screen bg-[#0f172a] text-white p-4">
+  <div className="max-w-xl mx-auto space-y-4">
+    <h1 className="text-xl font-bold text-center">QuizAI - منشئ الاختبارات</h1>
+
+    <form onSubmit={handleGenerate} noValidate className="space-y-4 bg-[#1e293b] p-4 rounded-xl">
+      <div>
+        <label className="block mb-1 text-sm">موضوع الاختبار</label>
+        <input
+          type="text"
+          value={topic}
+          onChange={(e) => setTopic(e.target.value)}
+          className="w-full p-2.5 rounded-lg bg-[#0f172a] border border-slate-700 text-white"
+        />
+      </div>
+
+      <div>
+        <label className="block mb-1 text-sm">المادة الدراسية أو المحتوى</label>
+        <textarea
+          rows={5}
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          className="w-full p-2.5 rounded-lg bg-[#0f172a] border border-slate-700 text-white"
+        />
+      </div>
+
+      <div>
+        <label className="block mb-1 text-sm">عدد الأسئلة</label>
+        <select
+          value={questionCount}
+          onChange={(e) => setQuestionCount(Number(e.target.value))}
+          className="w-full p-2.5 rounded-lg bg-[#0f172a] border border-slate-700 text-white"
+        >
+          <option value={3}>3 أسئلة</option>
+          <option value={5}>5 أسئلة</option>
+          <option value={8}>8 أسئلة</option>
+        </select>
+      </div>
+
+      <div>
+        <label className="block mb-1 text-sm">مستوى الصعوبة</label>
+        <select
+          value={difficulty}
+          onChange={(e) => setDifficulty(e.target.value)}
+          className="w-full p-2.5 rounded-lg bg-[#0f172a] border border-slate-700 text-white"
+        >
+          <option value="سهل">سهل</option>
+          <option value="متوسط">متوسط</option>
+          <option value="صعب">صعب</option>
+        </select>
+      </div>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-red-950/80 border border-red-500 text-red-200 text-sm">
+          {error}
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 font-semibold"
+      >
+        {loading ? "جاري إنشاء الأسئلة..." : "إنشاء الاختبار"}
+      </button>
+    </form>
+
+    {Array.isArray(quiz) && (
+      <div className="space-y-3 bg-[#1e293b] p-4 rounded-xl">
+        {quiz.map((q, idx) => (
+          <div key={idx} className="p-3 rounded-lg bg-[#0f172a] space-y-2">
+            <p className="font-semibold">
+              {idx + 1}. {q.question}
+            </p>
+            <div className="space-y-1.5">
+              {(q.options || []).map((opt, oIdx) => (
+                <button
+                  key={oIdx}
+                  type="button"
+                  onClick={() => setAnswers((prev) => ({ ...prev, [idx]: oIdx }))}
+                  className={`w-full text-right p-2 rounded border text-sm ${
+                    answers[idx] === oIdx
+                      ? "bg-indigo-600 border-indigo-400"
+                      : "bg-slate-900 border-slate-700"
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            {answers[idx] !== undefined && (
+              <p className="text-xs text-emerald-300">
+                الإجابة الصحيحة: {(q.options || [])[q.answer] ?? q.answer} — {q.explanation || ""}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</div>
+);
+}
