@@ -30,8 +30,8 @@ export default async function handler(req, res) {
       "  ]\n" +
       "}";
 
-    // استخدمنا v1 بدل v1beta وموديل 1.5-flash المستقر
-    const url = "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=" + apiKey;
+    // هنا استخدمنا الموديل الجديد gemini-2.5-flash مع الإصدار v1beta
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -50,8 +50,7 @@ export default async function handler(req, res) {
     const result = await response.json();
 
     if (!response.ok) {
-      // لو جوجل ردت بخطأ، هنطلع الرسالة الحقيقية
-      throw new Error(result.error?.message || "خطأ من سيرفر جوجل");
+      throw new Error(result.error?.message || "خطأ من جوجل");
     }
 
     let rawText = result.candidates[0].content.parts[0].text;
@@ -59,7 +58,7 @@ export default async function handler(req, res) {
     let data = JSON.parse(cleanText);
 
     if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {
-      return res.status(502).json({ error: "الذكاء الاصطناعي لم يتمكن من توليد أسئلة. جرب مرة أخرى." });
+      return res.status(502).json({ error: "AI failed to generate questions" });
     }
 
     return res.status(200).json(data);
