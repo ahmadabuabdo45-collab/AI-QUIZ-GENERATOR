@@ -2,20 +2,6 @@
 
 export const maxDuration = 60; // زيادة وقت التشغيل على Vercel
 
-// دالة تنظيف النص واستخراج الـ JSON
-function extractJson(raw) {
-  const text = String(raw || "");
-  const firstBrace = text.indexOf('{');
-  const lastBrace = text.lastIndexOf('}');
-  
-  if (firstBrace === -1 || lastBrace === -1) {
-    throw new Error("لم يتم العثور على JSON في رد الذكاء الاصطناعي");
-  }
-  
-  const jsonString = text.slice(firstBrace, lastBrace + 1);
-  return JSON.parse(jsonString);
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -55,7 +41,7 @@ export default async function handler(req, res) {
 
     // طلب الرد من Gemini
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash", // تأكد أن هذا هو الموديل الذي تستخدمه
+      model: "gemini-2.5-flash", 
       contents: prompt,
       config: { 
         responseMimeType: "application/json", 
@@ -64,11 +50,22 @@ export default async function handler(req, res) {
       }
     });
 
-    // استخراج البيانات وتحويلها لـ JSON
-    const data = extractJson(response.text);
+    // استخراج النص وتنظيفه من أي علامات إضافية
+    let rawText = response.text || "";
+    let cleanText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
+    
+    // تحويل النص إلى JSON
+    let data;
+    try {
+      data = JSON.parse(cleanText);
+    } catch (parseError) {
+      console.error("Raw AI Response:", rawText);
+      return res.status(500).json({ error: "الذكاء الاصطناعي رجع كلام غير مفهوم بدل الـ JSON. جرب تغير الموضوع." });
+    }
 
-    if (!Array.isArray(data.questions) || data.questions.length === 0) {
-      return res.status(502).json({ error: "Model returned empty questions" });
+    // التأكد من وجود الأسئلة
+    if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {
+      return res.status(502).json({ error: "الذكاء الاصطناعي ما قدرش يولد أسئلة. جرب تغير النص." });
     }
 
     return res.status(200).json(data);
