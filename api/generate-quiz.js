@@ -38,13 +38,13 @@ const questionCount = Number(body.questionCount) || 5;
 const difficulty = String(body.difficulty || "متوسط").trim();
 
 const model = "gemini-3.5-flash-lite";
-const sourceSection = content
-  ? SOURCE TEXT:\n"""\n${content}\n"""
-  : TOPIC:\n"""\n${topic}\n""";
+const sourceBlock = content
+  ? `SOURCE TEXT:\n${content}`
+  : `TOPIC:\n${topic}`;
 
-const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic about: "${topic}".
+const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic for topic: ${topic}.
 
-${sourceSection}
+${sourceBlock}
 
 Return valid JSON only in this exact format:
 {"questions":[{"question":"...","options"🙁"...","...","...","..."],"answer":0,"explanation":"..."}]}`;
