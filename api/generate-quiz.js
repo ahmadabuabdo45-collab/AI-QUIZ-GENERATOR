@@ -1,4 +1,6 @@
-﻿export default async function handler(req, res) {
+﻿export const maxDuration = 60;
+
+export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -28,8 +30,8 @@
       "  ]\n" +
       "}";
 
-    // هنا غيرنا اسم الموديل لـ gemini-3.8-flash زي ما جوجل طلبت
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + apiKey;
+    // استخدمنا v1 بدل v1beta وموديل 1.5-flash المستقر
+    const url = "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=" + apiKey;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -48,7 +50,8 @@
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.error?.message || "خطأ من جوجل");
+      // لو جوجل ردت بخطأ، هنطلع الرسالة الحقيقية
+      throw new Error(result.error?.message || "خطأ من سيرفر جوجل");
     }
 
     let rawText = result.candidates[0].content.parts[0].text;
@@ -56,7 +59,7 @@
     let data = JSON.parse(cleanText);
 
     if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {
-      return res.status(502).json({ error: "AI failed to generate questions" });
+      return res.status(502).json({ error: "الذكاء الاصطناعي لم يتمكن من توليد أسئلة. جرب مرة أخرى." });
     }
 
     return res.status(200).json(data);
