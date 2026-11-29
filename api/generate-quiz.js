@@ -1,19 +1,22 @@
-﻿ import { GoogleGenAI } from "@google/genai";
+﻿import { GoogleGenerativeAI } from "@google/genai";
 
+export const maxDuration = 60; // زيادة وقت التشغيل على Vercel
+
+// دالة تنظيف النص واستخراج الـ JSON
 function extractJson(raw) {
-  const txt = String(raw || "")
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "")
-    .trim();
-  const s = txt.indexOf("{");
-  const e = txt.lastIndexOf("}");
-  return JSON.parse(s !== -1 && e !== -1 ? txt.slice(s, e + 1) : txt);
+  const text = String(raw || "");
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  
+  if (firstBrace === -1 || lastBrace === -1) {
+    throw new Error("لم يتم العثور على JSON في رد الذكاء الاصطناعي");
+  }
+  
+  const jsonString = text.slice(firstBrace, lastBrace + 1);
+  return JSON.parse(jsonString);
 }
 
-export const maxDuration = 60;
 export default async function handler(req, res) {
-  
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -24,40 +27,54 @@ export default async function handler(req, res) {
   }
 
   try {
-    const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
-    const topic = String(body.topic || "").trim() || "General";
-    const content = String(body.content || "").trim().slice(0, 4000);
-    const questionCount = Math.min(Math.max(Number(body.questionCount) || 5, 1), 15);
-    const difficulty = String(body.difficulty || "متوسط").trim();
+    const { topic, content, numQuestions, difficulty } = req.body;
 
-    const sourcePart = content ? "SOURCE TEXT:\n" + content : "TOPIC:\n" + topic;
-    const prompt =
-      "Create " +
-      questionCount +
-      " multiple-choice questions (" +
-      difficulty +
-      ") in Arabic for: " +
-      topic +
-      "\n\n" +
-      sourcePart +
-      "\n\nUse only facts from SOURCE TEXT when provided. Return valid JSON only:\n" +
-      '{"questions":[{"question":"...","options"🙁"...","...","...","..."],"answer":0,"explanation":"..."}]}';
+    // إعداد الذكاء الاصطناعي
+    const ai = new GoogleGenerativeAI({ apiKey });
+    
+    // صياغة الطلب لجوجل
+    const prompt = `
+      أنت خبير في إنشاء الاختبارات التعليمية.
+      قم بإنشاء اختبار بناءً على المعلومات التالية:
+      - الموضوع: ${topic}
+      - المحتوى: ${content}
+      - عدد الأسئلة: ${numQuestions}
+      - مستوى الصعوبة: ${difficulty}
 
-    const ai = new GoogleGenAI({ apiKey });
+      يجب أن يكون الرد بصيغة JSON فقط، وبدون أي كلام إضافي أو علامات ماركداون، بهذا الشكل بالضبط:
+      {
+        "questions": [
+          {
+            "question": "نص السؤال هنا",
+            "options": ["خيار 1", "خيار 2", "خيار 3", "خيار 4"],
+            "correctAnswer": "الخيار الصحيح"
+          }
+        ]
+      }
+    `;
+
+    // طلب الرد من Gemini
     const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
+      model: "gemini-2.5-flash", // تأكد أن هذا هو الموديل الذي تستخدمه
       contents: prompt,
-      config: { responseMimeType: "application/json", temperature: 0.1 },
+      config: { 
+        responseMimeType: "application/json", 
+        temperature: 0.1,
+        maxOutputTokens: 4096 
+      }
     });
 
-    const data = extractJson(response?.text);
-    console.log("الرد اللي رجع من جوجل:", response.text);
-    if (!Array.isArray(data?.questions) || data.questions.length === 0) {
+    // استخراج البيانات وتحويلها لـ JSON
+    const data = extractJson(response.text);
+
+    if (!Array.isArray(data.questions) || data.questions.length === 0) {
       return res.status(502).json({ error: "Model returned empty questions" });
     }
 
     return res.status(200).json(data);
+
   } catch (err) {
+    console.error("Error details:", err);
     const msg = err instanceof Error ? err.message : String(err || "Server error");
     return res.status(500).json({ error: msg });
   }
