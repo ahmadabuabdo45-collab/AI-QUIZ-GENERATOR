@@ -29,7 +29,7 @@ export default async function handler(req, res) {
       {
         "questions": [
           {
-            "question": "السؤال",
+            "question": "نص السؤال",
             "options": ["أ", "ب", "ج", "د"],
             "correctAnswer": "أ"
           }
@@ -37,7 +37,6 @@ export default async function handler(req, res) {
       }
     `;
 
-    // غيرنا الموديل لموديل 1.5 الأكثر استقراراً
     const response = await ai.models.generateContent({
       model: "gemini-1.5-flash", 
       contents: prompt,
@@ -48,14 +47,12 @@ export default async function handler(req, res) {
     });
 
     let rawText = response.text || "";
-    console.log("الرد الخام من جوجل:", rawText); // عشان يظهر بالسجلات لو صار خطأ
+    console.log("الرد الخام من جوجل:", rawText); 
 
-    // حماية إضافية: إذا جوجل رجع رد فاضي
     if (!rawText || rawText.trim() === "") {
-      return res.status(500).json({ error: "جوجل رجع رد فاضي. جرب تغير الموضوع أو المحتوى." });
+      return res.status(500).json({ error: "جوجل رجع رد فاضي. جرب تغير الموضوع." });
     }
 
-    // تنظيف النص من أي علامات
     let cleanText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
     
     let data;
@@ -66,7 +63,7 @@ export default async function handler(req, res) {
     }
 
     if (!data || !Array.isArray(data.questions) || data.questions.length === 0) {
-      return res.status(502).json({ error: "الذكاء الاصطناعي ما قدرش يولد أسئلة. جرب تغير النص." });
+      return res.status(502).json({ error: "الذكاء الاصطناعي ما قدرش يولد أسئلة." });
     }
 
     return res.status(200).json(data);
