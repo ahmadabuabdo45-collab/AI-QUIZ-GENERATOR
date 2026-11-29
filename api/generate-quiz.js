@@ -1,5 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 const withTimeout = (promise, ms) =>
 Promise.race([
 promise,
@@ -7,13 +9,6 @@ new Promise((_, reject) =>
   setTimeout(() => reject(new Error("Request timeout, please try again.")), ms)
 ),
 ]);
-
-function cleanModelName(raw) {
-const cleaned = String(raw || "").trim().replace(/^models\//i, "");
-if (!/^[a-zA-Z0-9._-]+$/.test(cleaned)) return "gemini-3.5-flash-lite";
-if (cleaned === "gemini-2.5-flash-lite") return "gemini-3.5-flash-lite";
-return cleaned;
-}
 
 function extractJsonObject(text) {
 const raw = String(text || "").trim();
@@ -40,28 +35,35 @@ const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {
 const { topic, content, questionCount = 5, difficulty = "?????" } = body;
 
 const cleanTopic = String(topic || "").trim() || "General";
-const cleanContent = String(content || "").trim().slice(0, 2000);
-const primary = cleanModelName(process.env.GEMINI_MODEL);
-const models = [...new Set(["gemini-3.5-flash-lite", primary, "gemini-3.8-flash-lite"])];
+const cleanContent = String(content || "").trim().slice(0, 4000);
+const model = "gemini-3.5-flash-lite";
 
-const ai = new GoogleGenAI({ apiKey });
-const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic about: ${cleanTopic}.
-Stick strictly to this content:
-${cleanContent || cleanTopic}
+const sourceSection = cleanContent
+  ? SOURCE TEXT (ONLY ALLOWED FACTS):\n"""\n${cleanContent}\n"""
+  : TOPIC (NO EXTRA CONTENT PROVIDED):\n"""\n${cleanTopic}\n""";
 
-Return valid JSON only:
+const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic for topic: "${cleanTopic}".
+
+${sourceSection}
+
+RULES:
+- Base questions, options, answers, and explanations strictly on the SOURCE TEXT above without adding outside facts.
+- Return valid JSON only:
 {"questions":[{"question":"...","options"??"...","...","...","..."],"answer":0,"explanation":"..."}]}`;
 
 let lastErr;
-for (const model of models) {
+for (let attempt = 1; attempt <= 2; attempt++) {
   try {
     const response = await withTimeout(
       ai.models.generateContent({
         model,
         contents: prompt,
-        config: { responseMimeType: "application/json", temperature: 0.2 },
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.1,
+        },
       }),
-      9000
+      8500
     );
 
     const parsed = extractJsonObject(response?.text);
@@ -71,6 +73,7 @@ for (const model of models) {
     return res.status(200).json(parsed);
   } catch (err) {
     lastErr = err;
+    if (attempt < 2) await sleep(250);
   }
 }
 
