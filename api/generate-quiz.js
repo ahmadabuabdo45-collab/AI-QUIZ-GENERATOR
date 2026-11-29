@@ -1,9 +1,4 @@
-﻿import { GoogleGenerativeAI } from "@google/genai";
-
-// السطر ده هو اللي بيخلي Vercel يستنى 60 ثانية بدل ما يقفل الاتصال
-export const maxDuration = 60; 
-
-export default async function handler(req, res) {
+﻿export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
@@ -15,42 +10,47 @@ export default async function handler(req, res) {
 
   try {
     const { topic, content, numQuestions, difficulty } = req.body;
-    const ai = new GoogleGenerativeAI({ apiKey });
     
-    const prompt = `
-      أنت خبير في إنشاء الاختبارات التعليمية.
-      قم بإنشاء اختبار بناءً على:
-      - الموضوع: ${topic}
-      - المحتوى: ${content}
-      - عدد الأسئلة: ${numQuestions}
-      - الصعوبة: ${difficulty}
+    const prompt = "أنت خبير في إنشاء الاختبارات التعليمية.\n" +
+      "قم بإنشاء اختبار بناءً على:\n" +
+      "- الموضوع: " + topic + "\n" +
+      "- المحتوى: " + content + "\n" +
+      "- عدد الأسئلة: " + numQuestions + "\n" +
+      "- الصعوبة: " + difficulty + "\n\n" +
+      "يجب أن يكون الرد بصيغة JSON فقط، وبدون أي كلام إضافي، بهذا الشكل:\n" +
+      "{\n" +
+      "  \"questions\": [\n" +
+      "    {\n" +
+      "      \"question\": \"نص السؤال\",\n" +
+      "      \"options\": [\"أ\", \"ب\", \"ج\", \"د\"],\n" +
+      "      \"correctAnswer\": \"أ\"\n" +
+      "    }\n" +
+      "  ]\n" +
+      "}";
 
-      يجب أن يكون الرد بصيغة JSON فقط، وبدون أي كلام إضافي، بهذا الشكل:
-      {
-        "questions": [
-          {
-            "question": "نص السؤال",
-            "options": ["أ", "ب", "ج", "د"],
-            "correctAnswer": "أ"
-          }
-        ]
-      }
-    `;
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + apiKey;
 
-    const response = await ai.models.generateContent({
-      model: "gemini-1.5-flash", 
-      contents: prompt,
-      config: { 
-        responseMimeType: "application/json", 
-        temperature: 0.1,
-      }
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.1
+        }
+      })
     });
 
-    let rawText = response.text || "";
-    if (!rawText || rawText.trim() === "") {
-      return res.status(500).json({ error: "Empty response from AI" });
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error?.message || "خطأ من جوجل");
     }
 
+    let rawText = result.candidates[0].content.parts[0].text;
     let cleanText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
     let data = JSON.parse(cleanText);
 
