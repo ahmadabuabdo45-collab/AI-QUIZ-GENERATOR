@@ -16,11 +16,11 @@ function App() {
 
   async function generateQuiz() {
     if (!topic.trim() && !material.trim() && !pdf) {
-      setError("اكتب موضوع الاختبار أو أضف المادة أو ارفع ملف PDF.");
+      setError("DEBUG_ERR: " + String(err?.status || "") + " | " + String(err?.message || err || ""));
       return;
     }
 
-    setError("");
+    setError("DEBUG_ERR: " + String(err?.status || "") + " | " + String(err?.message || err || ""));
     setLoading(true);
 
     try {
@@ -55,7 +55,7 @@ function App() {
       setFinished(false);
       setStarted(true);
     } catch (err) {
-      setError(err.message || "تعذر الاتصال بالسيرفر. تأكد أنه يعمل.");
+      setError("DEBUG_ERR: " + String(err?.status || "") + " | " + String(err?.message || err || ""));
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ function App() {
     setFinished(false);
     setQuestions([]);
     setAnswers({});
-    setError("");
+    setError("DEBUG_ERR: " + String(err?.status || "") + " | " + String(err?.message || err || ""));
   }
 
   const score = calculateScore();
