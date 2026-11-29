@@ -1,6 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
+﻿import { GoogleGenAI } from "@google/genai";
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const withTimeout = (promise, ms) =>
 Promise.race([
@@ -32,26 +32,26 @@ return res.status(500).json({ error: "GEMINI_API_KEY is missing in Vercel" });
 
 try {
 const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
-const { topic, content, questionCount = 5, difficulty = "?????" } = body;
+const topic = String(body.topic || "").trim() || "General";
+const content = String(body.content || "").trim().slice(0, 4000);
+const questionCount = Number(body.questionCount) || 5;
+const difficulty = String(body.difficulty || "متوسط").trim();
 
-const cleanTopic = String(topic || "").trim() || "General";
-const cleanContent = String(content || "").trim().slice(0, 4000);
 const model = "gemini-3.5-flash-lite";
+const sourceSection = content
+  ? SOURCE TEXT:\n"""\n${content}\n"""
+  : TOPIC:\n"""\n${topic}\n""";
 
-const sourceSection = cleanContent
-  ? SOURCE TEXT (ONLY ALLOWED FACTS):\n"""\n${cleanContent}\n"""
-  : TOPIC (NO EXTRA CONTENT PROVIDED):\n"""\n${cleanTopic}\n""";
-
-const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic for topic: "${cleanTopic}".
+const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic about: "${topic}".
 
 ${sourceSection}
 
-RULES:
-- Base questions, options, answers, and explanations strictly on the SOURCE TEXT above without adding outside facts.
-- Return valid JSON only:
-{"questions":[{"question":"...","options"??"...","...","...","..."],"answer":0,"explanation":"..."}]}`;
+Return valid JSON only in this exact format:
+{"questions":[{"question":"...","options"🙁"...","...","...","..."],"answer":0,"explanation":"..."}]}`;
 
-let lastErr;
+const ai = new GoogleGenAI({ apiKey });
+let lastError = new Error("Failed to generate quiz");
+
 for (let attempt = 1; attempt <= 2; attempt++) {
   try {
     const response = await withTimeout(
@@ -70,18 +70,22 @@ for (let attempt = 1; attempt <= 2; attempt++) {
     if (!Array.isArray(parsed?.questions) || parsed.questions.length === 0) {
       throw new Error("Empty questions array returned by model.");
     }
+
     return res.status(200).json(parsed);
   } catch (err) {
-    lastErr = err;
-    if (attempt < 2) await sleep(250);
+    lastError = err instanceof Error ? err : new Error(String(err || "Unknown error"));
+    if (attempt < 2) {
+      await sleep(250);
+    }
   }
 }
 
-throw lastErr;
+throw lastError;
 } catch (err) {
-const msg = String(err?.message || "Failed to generate quiz");
+const msg = err instanceof Error ? err.message : String(err || "Failed to generate quiz");
 const isBusy =
   msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("high demand");
+
 return res.status(isBusy ? 503 : 500).json({
   error: isBusy
     ? "Server is currently busy, press generate quiz again in a few seconds."
