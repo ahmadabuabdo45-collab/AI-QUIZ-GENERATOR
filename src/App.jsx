@@ -26,7 +26,7 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'حدث خطأ أثناء إنشاء الاختبار');
+        throw new Error(data.error || 'حدث خطأ في السيرفر');
       }
 
       setQuiz(data.questions);
@@ -41,7 +41,6 @@ function App() {
     <div className="app-container" dir="rtl">
       <header className="header">
         <h1>QuizAI ✨</h1>
-        <p>مولد اختبارات ذكي</p>
       </header>
       <main className="main-content">
         <form onSubmit={handleSubmit} className="quiz-form">
@@ -50,15 +49,14 @@ function App() {
             <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="مثال: المجموعة الشمسية" required />
           </div>
           <div className="form-group">
-            <label>المادة الدراسية أو المحتوى</label>
-            <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="اكتب النص هنا..." rows="5"></textarea>
+            <label>المحتوى</label>
+            <textarea value={content} onChange={(e) => setContent(e.target.value)} rows="4"></textarea>
           </div>
           <div className="form-group">
             <label>عدد الأسئلة</label>
             <select value={numQuestions} onChange={(e) => setNumQuestions(e.target.value)}>
-              <option value="3">3 أسئلة</option>
-              <option value="5">5 أسئلة</option>
-              <option value="10">10 أسئلة</option>
+              <option value="3">3</option>
+              <option value="5">5</option>
             </select>
           </div>
           <div className="form-group">
@@ -69,25 +67,23 @@ function App() {
               <option value="صعب">صعب</option>
             </select>
           </div>
-          <button type="submit" className="submit-btn" disabled={loading}>
-            {loading ? 'جاري الإنشاء...' : '✨ إنشاء الاختبار ←'}
+          <button type="submit" disabled={loading}>
+            {loading ? 'جاري الإنشاء...' : 'إنشاء الاختبار'}
           </button>
         </form>
 
-        {error && <div className="error-message" style={{color: 'red', marginTop: '15px'}}>{error}</div>}
+        {error && <div style={{color: 'red', marginTop: '10px'}}>{error}</div>}
 
         {quiz && (
-          <div className="quiz-result" style={{marginTop: '20px'}}>
+          <div style={{marginTop: '20px'}}>
             <h2>الأسئلة:</h2>
             {quiz.map((q, index) => (
-              <div key={index} className="question-card" style={{marginBottom: '15px', padding: '10px', border: '1px solid #ccc'}}>
+              <div key={index} style={{marginBottom: '15px', border: '1px solid #ccc', padding: '10px'}}>
                 <h3>{index + 1}. {q.question}</h3>
                 <ul>
-                  {q.options && q.options.map((opt, i) => (
-                    <li key={i}>{opt}</li>
-                  ))}
+                  {q.options && q.options.map((opt, i) => <li key={i}>{opt}</li>)}
                 </ul>
-                <p><strong>الإجابة الصحيحة:</strong> {q.correctAnswer}</p>
+                <p><strong>الإجابة:</strong> {q.correctAnswer}</p>
               </div>
             ))}
           </div>
