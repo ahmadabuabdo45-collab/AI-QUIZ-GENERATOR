@@ -23,7 +23,14 @@ function App() {
         body: JSON.stringify({ topic, content, numQuestions, difficulty }),
       });
 
-      const data = await response.json();
+      // حماية عشان لو السيرفر رجع صفحة خطأ بدل JSON
+      const textData = await response.text();
+      let data;
+      try {
+        data = JSON.parse(textData);
+      } catch (parseError) {
+        throw new Error("السيرفر استغرق وقت طويل أو حدث خطأ داخلي. جرب تضغط الزر تاني.");
+      }
 
       if (!response.ok) {
         throw new Error(data.error || 'حدث خطأ في السيرفر');
