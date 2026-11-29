@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import './App.css';
+import pdfToText from 'react-pdftotext';
 
 function App() {
   const [topic, setTopic] = useState('');
@@ -10,6 +11,27 @@ function App() {
   const [quiz, setQuiz] = useState(null);
   const [error, setError] = useState('');
   const [selectedAnswers, setSelectedAnswers] = useState({});
+  const [fileName, setFileName] = useState('');
+
+  // دالة رفع ملف الـ PDF
+  const handleFileUpload = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    setFileName(file.name);
+    setLoading(true);
+    setError('');
+
+    try {
+      // استخراج النص من الـ PDF
+      const text = await pdfToText(file);
+      setContent(text);
+    } catch (err) {
+      setError("حدث خطأ أثناء قراءة ملف الـ PDF. تأكد من أن الملف سليم.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,7 +52,7 @@ function App() {
       try {
         data = JSON.parse(textData);
       } catch (parseError) {
-        throw new Error("حدث خطأ. جرب تضغط الزر تاني.");
+        throw new Error("السيرفر استغرق وقت طويل. جرب تضغط الزر تاني.");
       }
 
       if (!response.ok) {
@@ -68,13 +90,34 @@ function App() {
               required 
             />
           </div>
+
+          {/* قسم رفع ملف الـ PDF */}
+          <div className="form-group" style={{ padding: '15px', border: '2px dashed #007bff', borderRadius: '8px', textAlign: 'center' }}>
+            <label style={{ display: 'block', marginBottom: '10px', color: '#007bff', fontWeight: 'bold' }}>
+              أو ارفع ملف PDF (اختياري)
+            </label>
+            <input 
+              type="file" 
+              accept=".pdf" 
+              onChange={handleFileUpload} 
+              style={{ display: 'none' }} 
+              id="pdf-upload"
+            />
+            <label 
+              htmlFor="pdf-upload" 
+              style={{ cursor: 'pointer', padding: '8px 16px', backgroundColor: '#007bff', color: 'white', borderRadius: '5px' }}
+            >
+              اختيار ملف PDF
+            </label>
+            {fileName && <p style={{ marginTop: '10px', color: 'green', fontSize: '14px' }}>تم اختيار: {fileName}</p>}
+          </div>
           
           <div className="form-group">
-            <label>المحتوى</label>
+            <label>المحتوى (أو انسخ النص هنا)</label>
             <textarea 
               value={content} 
               onChange={(e) => setContent(e.target.value)} 
-              rows="4"
+              rows="6"
             ></textarea>
           </div>
           
@@ -83,6 +126,7 @@ function App() {
             <select value={numQuestions} onChange={(e) => setNumQuestions(e.target.value)}>
               <option value="3">3</option>
               <option value="5">5</option>
+              <option value="10">10</option>
             </select>
           </div>
           
@@ -118,15 +162,12 @@ function App() {
 
                     if (isSelected) {
                       if (isCorrect) {
-                        bgColor = '#d4edda'; 
-                        borderColor = '#28a745';
+                        bgColor = '#d4edda'; borderColor = '#28a745';
                       } else {
-                        bgColor = '#f8d7da'; 
-                        borderColor = '#dc3545';
+                        bgColor = '#f8d7da'; borderColor = '#dc3545';
                       }
                     } else if (selectedAnswers[index] && isCorrect) {
-                      bgColor = '#d4edda'; 
-                      borderColor = '#28a745';
+                      bgColor = '#d4edda'; borderColor = '#28a745';
                     }
 
                     return (
