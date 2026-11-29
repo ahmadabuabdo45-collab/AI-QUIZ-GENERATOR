@@ -19,15 +19,8 @@ function App() {
     try {
       const response = await fetch('/api/generate-quiz', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          topic,
-          content,
-          numQuestions,
-          difficulty,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, content, numQuestions, difficulty }),
       });
 
       const data = await response.json();
@@ -50,30 +43,16 @@ function App() {
         <h1>QuizAI ✨</h1>
         <p>مولد اختبارات ذكي</p>
       </header>
-
       <main className="main-content">
         <form onSubmit={handleSubmit} className="quiz-form">
           <div className="form-group">
             <label>موضوع الاختبار</label>
-            <input
-              type="text"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-              placeholder="مثال: المجموعة الشمسية"
-              required
-            />
+            <input type="text" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="مثال: المجموعة الشمسية" required />
           </div>
-
           <div className="form-group">
             <label>المادة الدراسية أو المحتوى</label>
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="اكتب النص أو المحتوى هنا..."
-              rows="5"
-            ></textarea>
+            <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="اكتب النص هنا..." rows="5"></textarea>
           </div>
-
           <div className="form-group">
             <label>عدد الأسئلة</label>
             <select value={numQuestions} onChange={(e) => setNumQuestions(e.target.value)}>
@@ -82,7 +61,6 @@ function App() {
               <option value="10">10 أسئلة</option>
             </select>
           </div>
-
           <div className="form-group">
             <label>مستوى الصعوبة</label>
             <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
@@ -91,22 +69,21 @@ function App() {
               <option value="صعب">صعب</option>
             </select>
           </div>
-
           <button type="submit" className="submit-btn" disabled={loading}>
             {loading ? 'جاري الإنشاء...' : '✨ إنشاء الاختبار ←'}
           </button>
         </form>
 
-        {error && <div className="error-message">{error}</div>}
+        {error && <div className="error-message" style={{color: 'red', marginTop: '15px'}}>{error}</div>}
 
         {quiz && (
-          <div className="quiz-result">
+          <div className="quiz-result" style={{marginTop: '20px'}}>
             <h2>الأسئلة:</h2>
             {quiz.map((q, index) => (
-              <div key={index} className="question-card">
+              <div key={index} className="question-card" style={{marginBottom: '15px', padding: '10px', border: '1px solid #ccc'}}>
                 <h3>{index + 1}. {q.question}</h3>
                 <ul>
-                  {q.options.map((opt, i) => (
+                  {q.options && q.options.map((opt, i) => (
                     <li key={i}>{opt}</li>
                   ))}
                 </ul>
