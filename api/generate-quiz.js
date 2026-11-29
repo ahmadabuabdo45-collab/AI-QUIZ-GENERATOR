@@ -10,7 +10,9 @@ new Promise((_, reject) =>
 
 function cleanModelName(raw) {
 const cleaned = String(raw || "").trim().replace(/^models\//i, "");
-return /^[a-zA-Z0-9._-]+$/.test(cleaned) ? cleaned : "gemini-2.5-flash";
+if (!/^[a-zA-Z0-9._-]+$/.test(cleaned)) return "gemini-3.5-flash-lite";
+if (cleaned === "gemini-2.5-flash-lite") return "gemini-3.5-flash-lite";
+return cleaned;
 }
 
 function extractJsonObject(text) {
@@ -40,7 +42,7 @@ const { topic, content, questionCount = 5, difficulty = "?????" } = body;
 const cleanTopic = String(topic || "").trim() || "General";
 const cleanContent = String(content || "").trim().slice(0, 2000);
 const primary = cleanModelName(process.env.GEMINI_MODEL);
-const models = [...new Set([primary, "gemini-2.5-flash", "gemini-2.5-flash-lite"])];
+const models = [...new Set(["gemini-3.5-flash-lite", primary, "gemini-3.8-flash-lite"])];
 
 const ai = new GoogleGenAI({ apiKey });
 const prompt = `Create ${questionCount} multiple-choice questions (${difficulty}) in Arabic about: ${cleanTopic}.
