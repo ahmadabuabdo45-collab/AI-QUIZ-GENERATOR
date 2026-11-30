@@ -1,5 +1,36 @@
 ﻿export const maxDuration = 60;
 
+async function fetchWithRetry(url, options, maxRetries) {
+  let lastError = new Error("Unknown error");
+
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const response = await fetch(url, options);
+
+      if (response.ok) {
+        return response;
+      }
+
+      if (response.status === 503 || response.status === 429) {
+        lastError = new Error("The model is currently experiencing high demand.");
+        await new Promise(function(resolve) {
+          setTimeout(resolve, (i + 1) * 2000);
+        });
+        continue;
+      }
+
+      return response;
+
+    } catch (err) {
+      lastError = err;
+      await new Promise(function(resolve) {
+        setTimeout(resolve, (i + 1) * 2000);
+      });
+    }
+  }
+  throw lastError;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -30,10 +61,9 @@ export default async function handler(req, res) {
       "  ]\n" +
       "}";
 
-    // هنا غيرنا اسم الموديل لـ gemini-3.8-flash زي ما جوجل طلبت
     const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + apiKey;
 
-    const response = await fetch(url, {
+    const requestOptions = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -45,12 +75,14 @@ export default async function handler(req, res) {
           temperature: 0.1
         }
       })
-    });
+    };
+
+    const response = await fetchWithRetry(url, requestOptions, 3);
 
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.error?.message || "خطأ من جوجل");
+      throw new Error(result.error?.message || "Error from Google API");
     }
 
     let rawText = result.candidates[0].content.parts[0].text;
@@ -65,6 +97,9 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.error("Server Error:", err);
+    if (err.message && err.message.includes("high demand")) {
+      return res.status(503).json({ error: "سيرفرات الذكاء الاصطناعي مزدحمة جداً حالياً. يرجى المحاولة بعد قليل." });
+    }
     return res.status(500).json({ error: err.message || "Server error" });
   }
 }
