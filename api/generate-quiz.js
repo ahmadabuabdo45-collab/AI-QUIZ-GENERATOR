@@ -1,4 +1,4 @@
-﻿export const maxDuration = 10; // أقصى وقت مسموح في Vercel المجاني
+﻿export const maxDuration = 10; // الحد الأقصى المسموح في خطة Vercel المجانية
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -30,10 +30,10 @@ export default async function handler(req, res) {
     prompt += "  ]\n";
     prompt += "}";
 
-    // هنستخدم الموديل ده لأنه الأكثر استقراراً
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + apiKey;
+    // استخدام الموديل الحديث والمستقر
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=" + apiKey;
 
-    // حماية: لو جوجل اتأخرت أكتر من 8 ثواني، هنقطع الاتصال ونرجع خطأ
+    // حماية: إيقاف الطلب إذا استغرق أكثر من 8 ثوانٍ
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 8000);
 
@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     };
 
     const response = await fetch(url, requestOptions);
-    clearTimeout(timeoutId); // إلغاء المؤقت لو جوجل ردت بسرعة
+    clearTimeout(timeoutId);
 
     const result = await response.json();
 
@@ -72,7 +72,7 @@ export default async function handler(req, res) {
   } catch (err) {
     console.error("Server Error:", err);
     if (err.name === 'AbortError') {
-       return res.status(504).json({ error: "سيرفرات جوجل استغرقت وقت طويل جداً. حاول تقلل النص أو جرب تاني." });
+       return res.status(504).json({ error: "سيرفرات جوجل استغرقت وقتاً طويلاً. حاول مرة أخرى." });
     }
     return res.status(500).json({ error: err.message || "Server error" });
   }
