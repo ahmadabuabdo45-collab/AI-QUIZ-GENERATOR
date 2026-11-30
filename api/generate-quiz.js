@@ -12,7 +12,7 @@ async function fetchWithRetry(url, options, maxRetries) {
       }
 
       if (response.status === 503 || response.status === 429) {
-        lastError = new Error("The model is currently experiencing high demand.");
+        lastError = new Error("high demand");
         await new Promise(function(resolve) {
           setTimeout(resolve, (i + 1) * 2000);
         });
@@ -44,24 +44,25 @@ export default async function handler(req, res) {
   try {
     const { topic, content, numQuestions, difficulty } = req.body;
     
-    const prompt = "أنت خبير في إنشاء الاختبارات التعليمية.\n" +
-      "قم بإنشاء اختبار بناءً على:\n" +
-      "- الموضوع: " + topic + "\n" +
-      "- المحتوى: " + content + "\n" +
-      "- عدد الأسئلة: " + numQuestions + "\n" +
-      "- الصعوبة: " + difficulty + "\n\n" +
-      "يجب أن يكون الرد بصيغة JSON فقط، وبدون أي كلام إضافي، بهذا الشكل:\n" +
-      "{\n" +
-      "  \"questions\": [\n" +
-      "    {\n" +
-      "      \"question\": \"نص السؤال\",\n" +
-      "      \"options\": [\"أ\", \"ب\", \"ج\", \"د\"],\n" +
-      "      \"correctAnswer\": \"أ\"\n" +
-      "    }\n" +
-      "  ]\n" +
-      "}";
+    let prompt = "أنت خبير في إنشاء الاختبارات التعليمية.\n";
+    prompt += "قم بإنشاء اختبار بناءً على:\n";
+    prompt += "- الموضوع: " + topic + "\n";
+    prompt += "- المحتوى: " + content + "\n";
+    prompt += "- عدد الأسئلة: " + numQuestions + "\n";
+    prompt += "- الصعوبة: " + difficulty + "\n\n";
+    prompt += "يجب أن يكون الرد بصيغة JSON فقط، وبدون أي كلام إضافي، بهذا الشكل:\n";
+    prompt += "{\n";
+    prompt += "  \"questions\": [\n";
+    prompt += "    {\n";
+    prompt += "      \"question\": \"نص السؤال\",\n";
+    prompt += "      \"options\": [\"أ\", \"ب\", \"ج\", \"د\"],\n";
+    prompt += "      \"correctAnswer\": \"أ\"\n";
+    prompt += "    }\n";
+    prompt += "  ]\n";
+    prompt += "}";
 
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + apiKey;
+    // هنا غيرنا الموديل لـ gemini-3.8-pro
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-pro:generateContent?key=" + apiKey;
 
     const requestOptions = {
       method: 'POST',
