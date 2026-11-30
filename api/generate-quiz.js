@@ -1,4 +1,4 @@
-﻿export const maxDuration = 60;
+﻿export const maxDuration = 10; // أقصى وقت مسموح في Vercel المجاني
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -30,53 +30,36 @@ export default async function handler(req, res) {
     prompt += "  ]\n";
     prompt += "}";
 
-    // قائمة بالموديلات المتاحة (لو الأول زحمة، بيجرب اللي بعده)
-    const models = [
-      "gemini-3.8-flash",
-      "gemini-1.5-flash", 
-      "gemini-1.5-pro"
-    ];
+    // هنستخدم الموديل ده لأنه الأكثر استقراراً
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + apiKey;
 
-    let finalResult = null;
-    let lastErrorMessage = "لم نتمكن من الاتصال بالذكاء الاصطناعي.";
+    // حماية: لو جوجل اتأخرت أكتر من 8 ثواني، هنقطع الاتصال ونرجع خطأ
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-    // لفة عشان يجرب الموديلات واحد ورا التاني
-    for (let i = 0; i < models.length; i++) {
-      let modelName = models[i];
-      let url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + apiKey;
-
-      let requestOptions = {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.1
-          }
-        })
-      };
-
-      try {
-        let response = await fetch(url, requestOptions);
-        let result = await response.json();
-
-        if (response.ok) {
-          finalResult = result;
-          break; // لقينا موديل شغال، اخرج من اللفة
-        } else {
-          lastErrorMessage = result.error?.message || "Error from model " + modelName;
+    const requestOptions = {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.1
         }
-      } catch (err) {
-        lastErrorMessage = err.message;
-      }
+      }),
+      signal: controller.signal
+    };
+
+    const response = await fetch(url, requestOptions);
+    clearTimeout(timeoutId); // إلغاء المؤقت لو جوجل ردت بسرعة
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error?.message || "Error from Google API");
     }
 
-    if (!finalResult) {
-      return res.status(503).json({ error: "السيرفرات مزدحمة جداً حالياً. جرب بعد دقيقة." });
-    }
-
-    let rawText = finalResult.candidates[0].content.parts[0].text;
+    let rawText = result.candidates[0].content.parts[0].text;
     let cleanText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
     let data = JSON.parse(cleanText);
 
@@ -88,6 +71,9 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.error("Server Error:", err);
+    if (err.name === 'AbortError') {
+       return res.status(504).json({ error: "سيرفرات جوجل استغرقت وقت طويل جداً. حاول تقلل النص أو جرب تاني." });
+    }
     return res.status(500).json({ error: err.message || "Server error" });
   }
-}س
+}
