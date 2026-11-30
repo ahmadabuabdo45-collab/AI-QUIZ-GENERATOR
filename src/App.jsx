@@ -13,7 +13,6 @@ function App() {
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [fileName, setFileName] = useState('');
 
-  // دالة رفع ملف الـ PDF
   const handleFileUpload = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
@@ -23,7 +22,6 @@ function App() {
     setError('');
 
     try {
-      // استخراج النص من الـ PDF
       const text = await pdfToText(file);
       setContent(text);
     } catch (err) {
@@ -91,7 +89,6 @@ function App() {
             />
           </div>
 
-          {/* قسم رفع ملف الـ PDF */}
           <div className="form-group" style={{ padding: '15px', border: '2px dashed #007bff', borderRadius: '8px', textAlign: 'center' }}>
             <label style={{ display: 'block', marginBottom: '10px', color: '#007bff', fontWeight: 'bold' }}>
               أو ارفع ملف PDF (اختياري)
@@ -157,17 +154,19 @@ function App() {
                   {q.options && q.options.map((opt, i) => {
                     const isSelected = selectedAnswers[index] === opt;
                     const isCorrect = opt === q.correctAnswer;
+                    
                     let bgColor = 'transparent';
                     let borderColor = '#ccc';
+                    let textColor = '#ffffff'; // اللون الافتراضي أبيض عشان يبان
 
                     if (isSelected) {
                       if (isCorrect) {
-                        bgColor = '#d4edda'; borderColor = '#28a745';
+                        bgColor = '#d4edda'; borderColor = '#28a745'; textColor = '#155724'; // أخضر غامق
                       } else {
-                        bgColor = '#f8d7da'; borderColor = '#dc3545';
+                        bgColor = '#f8d7da'; borderColor = '#dc3545'; textColor = '#721c24'; // أحمر غامق
                       }
                     } else if (selectedAnswers[index] && isCorrect) {
-                      bgColor = '#d4edda'; borderColor = '#28a745';
+                      bgColor = '#d4edda'; borderColor = '#28a745'; textColor = '#155724';
                     }
 
                     return (
@@ -181,7 +180,9 @@ function App() {
                           backgroundColor: bgColor,
                           border: "1px solid " + borderColor,
                           borderRadius: '5px',
-                          cursor: selectedAnswers[index] ? 'default' : 'pointer'
+                          color: textColor, // هنا ضفنا اللون
+                          cursor: selectedAnswers[index] ? 'default' : 'pointer',
+                          fontSize: '16px'
                         }}
                       >
                         {opt}
