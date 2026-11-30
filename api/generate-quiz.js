@@ -1,36 +1,5 @@
 ﻿export const maxDuration = 60;
 
-async function fetchWithRetry(url, options, maxRetries) {
-  let lastError = new Error("Unknown error");
-
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      const response = await fetch(url, options);
-
-      if (response.ok) {
-        return response;
-      }
-
-      if (response.status === 503 || response.status === 429) {
-        lastError = new Error("high demand");
-        await new Promise(function(resolve) {
-          setTimeout(resolve, (i + 1) * 2000);
-        });
-        continue;
-      }
-
-      return response;
-
-    } catch (err) {
-      lastError = err;
-      await new Promise(function(resolve) {
-        setTimeout(resolve, (i + 1) * 2000);
-      });
-    }
-  }
-  throw lastError;
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -61,32 +30,53 @@ export default async function handler(req, res) {
     prompt += "  ]\n";
     prompt += "}";
 
-    // هنا غيرنا الموديل لـ gemini-3.8-pro
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-pro:generateContent?key=" + apiKey;
+    // قائمة بالموديلات المتاحة (لو الأول زحمة، بيجرب اللي بعده)
+    const models = [
+      "gemini-3.8-flash",
+      "gemini-1.5-flash", 
+      "gemini-1.5-pro"
+    ];
 
-    const requestOptions = {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          temperature: 0.1
+    let finalResult = null;
+    let lastErrorMessage = "لم نتمكن من الاتصال بالذكاء الاصطناعي.";
+
+    // لفة عشان يجرب الموديلات واحد ورا التاني
+    for (let i = 0; i < models.length; i++) {
+      let modelName = models[i];
+      let url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + apiKey;
+
+      let requestOptions = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.1
+          }
+        })
+      };
+
+      try {
+        let response = await fetch(url, requestOptions);
+        let result = await response.json();
+
+        if (response.ok) {
+          finalResult = result;
+          break; // لقينا موديل شغال، اخرج من اللفة
+        } else {
+          lastErrorMessage = result.error?.message || "Error from model " + modelName;
         }
-      })
-    };
-
-    const response = await fetchWithRetry(url, requestOptions, 3);
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error?.message || "Error from Google API");
+      } catch (err) {
+        lastErrorMessage = err.message;
+      }
     }
 
-    let rawText = result.candidates[0].content.parts[0].text;
+    if (!finalResult) {
+      return res.status(503).json({ error: "السيرفرات مزدحمة جداً حالياً. جرب بعد دقيقة." });
+    }
+
+    let rawText = finalResult.candidates[0].content.parts[0].text;
     let cleanText = rawText.replace(/```json/g, "").replace(/```/g, "").trim();
     let data = JSON.parse(cleanText);
 
@@ -98,9 +88,6 @@ export default async function handler(req, res) {
 
   } catch (err) {
     console.error("Server Error:", err);
-    if (err.message && err.message.includes("high demand")) {
-      return res.status(503).json({ error: "سيرفرات الذكاء الاصطناعي مزدحمة جداً حالياً. يرجى المحاولة بعد قليل." });
-    }
     return res.status(500).json({ error: err.message || "Server error" });
   }
-}
+}س
